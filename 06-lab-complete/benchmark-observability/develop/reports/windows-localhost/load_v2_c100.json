@@ -1,0 +1,27 @@
+{
+  "target": "http://localhost:8002",
+  "concurrency": 100,
+  "total_requests": 300,
+  "duration_s": 6.61,
+  "rps": 45.39,
+  "error_rate": 0.0133,
+  "status_codes": {
+    "200": 296,
+    "503": 4
+  },
+  "latency_ms": {
+    "min": 182.8,
+    "avg": 1441.8,
+    "p50": 698.8,
+    "p90": 3425.1,
+    "p95": 4027.1,
+    "p99": 4611.0,
+    "max": 6111.6
+  },
+  "total_cost_usd": 0.010079,
+  "slo": {
+    "p95_ms": 500,
+    "error_rate": 0.02,
+    "passed": false
+  }
+}

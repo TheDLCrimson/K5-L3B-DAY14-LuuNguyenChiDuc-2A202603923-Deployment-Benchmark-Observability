@@ -1,0 +1,33 @@
+# Quality gate (Exercise 7.3): block a pull request whose agent answers worse.
+name: quality-gate
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 06-lab-complete/benchmark-observability/develop
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - run: pip install -r requirements.txt
+
+      - name: Start agent v2 and run the eval
+        env:
+          AGENT_VERSION: v2
+          MOCK_ERROR_RATE: "0" # random upstream errors would make the gate flaky
+        run: |
+          python app.py > agent.log 2>&1 &
+          curl --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/health
+          # Exit code 1 fails the job: accuracy under 85%, or any question that
+          # passed in the committed baseline and fails now.
+          python eval/run_eval.py --url http://127.0.0.1:8000 --min-accuracy 0.85 \
+            --baseline reports/eval_v2_fixed.json
