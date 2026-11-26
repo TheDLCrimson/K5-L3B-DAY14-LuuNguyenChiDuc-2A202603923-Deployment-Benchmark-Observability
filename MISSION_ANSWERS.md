@@ -405,6 +405,51 @@ The stack was removed afterwards with `docker compose -p k5-day14-docker down -v
 4. The 429 response is sent as `text/plain` without the security headers, because the `add_header` lines have no `always` flag and Nginx then skips them on error responses.
 5. The `version: "3.9"` line is obsolete, and Compose warns about it on every command.
 
+## Part 3: Cloud Deployment
+
+### Exercise 3.2: Render deployment
+
+- **Platform:** Render (chosen instead of Railway, Exercise 3.1).
+- **URL:** <https://day14-agent-v051.onrender.com>
+- **What is deployed:** the Part 6 agent in `06-lab-complete/`, created from `06-lab-complete/render.yaml` as a Blueprint, which makes the web service and its Redis-compatible Key Value store together.
+- **Screenshots:** [dashboard](screenshots/dashboard.png), [service running](screenshots/running.png), [test results](screenshots/test.png)
+
+The four self-check commands (full commands in [DEPLOYMENT.md](DEPLOYMENT.md)), run on 26/11/2026:
+
+| Request | Expected | Got |
+| --- | --- | --- |
+| `GET /health` | 200 | 200 |
+| `GET /ready` | 200 | 200 |
+| `POST /ask` without a key | 401 | 401 |
+| `POST /ask` with the key | 200 | 200 |
+
+The 12 calls with the key that followed returned 200 nine times and then 429 three times, so the limit of 10 per minute also works on Render's Redis.
+
+### The other platform: `railway.toml` compared with `render.yaml`
+
+Both files are in `06-lab-complete/`.
+
+| Aspect | `railway.toml` | `render.yaml` | Why it differs |
+| --- | --- | --- | --- |
+| Scope | Build and deploy settings of one service | Every service of the project: the app and its store | Railway keeps the project layout in its dashboard and CLI; a Render Blueprint describes the infrastructure as code |
+| Format | TOML with `[build]` and `[deploy]` | YAML list under `services` | Follows from the scope |
+| Build | `builder = "DOCKERFILE"` and `dockerfilePath` | `runtime: docker`, `rootDir`, `dockerfilePath`, `dockerContext` | Render is told in the file which subfolder to build; on Railway the root directory is a service setting |
+| Health check | `healthcheckPath` and `healthcheckTimeout` | `healthCheckPath` | Same idea, spelled differently |
+| Redis | Added as a separate service in the dashboard or CLI | Declared as `type: keyvalue` | One Blueprint creates both and links them |
+| Variables | Set in the dashboard or with the CLI | `envVars` with `value`, `generateValue` or `fromService` | `render.yaml` can state the wiring without containing a secret |
+| Restart policy | `restartPolicyType` and retries | Not set in the file | Render manages restarts itself |
+| Region and plan | Not in the file | `region` and `plan` | They are part of the declared infrastructure |
+
+In both, the start command comes from the Dockerfile's `CMD`, which reads the `PORT` the platform provides.
+The older examples in `03-cloud-deployment/` differ again: they build without Docker (`NIXPACKS`, `runtime: python`) and use `type: redis` and `autoDeploy`, which Render's documentation now replaces with `keyvalue` and `autoDeployTrigger`.
+
+### Exercise 3.3: Cloud Run pipeline
+
+`cloudbuild.yaml` runs four steps in a chain: run `pytest`, build the image tagged with the commit SHA and `latest`, push both tags to the registry, then deploy the SHA image to Cloud Run in `asia-southeast1` (1 to 10 instances, 512 MiB, public).
+A failed step stops the chain, so code that fails its tests is never deployed.
+`service.yaml` declares the service as code: 80 concurrent requests per instance, keys from Secret Manager, a startup probe on `/ready` and a liveness probe on `/health`.
+Two gaps: nothing pulls `latest` before `--cache-from`, so a fresh build machine has no cache to use, and the deploy step passes only `OPENAI_API_KEY` although `service.yaml` also expects `AGENT_API_KEY`.
+
 ## Part 4: API Security
 
 Run on 26/11/2026 with `python app.py` in each folder (Windows, Python 3.12.1, FastAPI 0.162.5, uvicorn 0.54.0).
