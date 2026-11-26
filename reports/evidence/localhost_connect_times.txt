@@ -1,0 +1,3 @@
+agent listens on: ['0.0.0.0:8002']
+localhost  new connection, median of 5: sync client (run_eval.py)  2274.8 ms | async client (load_test.py)   263.1 ms
+127.0.0.1  new connection, median of 5: sync client (run_eval.py)   225.1 ms | async client (load_test.py)     3.3 ms

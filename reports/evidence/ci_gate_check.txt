@@ -1,0 +1,10 @@
+The steps of .github/workflows/eval.yml run in a clean python:3.11-slim container, for agent v2 and then agent v1.
+
+  Accuracy      : 100.0%  (23/23)
+  ⚠️  Câu bị regression : 0 
+  Quality gate (accuracy ≥ 85%, không regression): ✅ PASS
+agent v2 -> run_eval.py exit code 0
+  Accuracy      : 4.3%  (1/23)
+  ⚠️  Câu bị regression : 22 ['docker-01', 'docker-02', 'probe-01', 'probe-02', 'reliability-01', 'config-01', 'security-01', 'security-02', 'scaling-01', 'scaling-02', 'scaling-03', 'bench-01', 'bench-02', 'obs-01', 'obs-02', 'obs-03', 'obs-04', 'obs-05', 'obs-06', 'slo-01', 'cost-01', 'cloud-01']
+  Quality gate (accuracy ≥ 85%, không regression): ❌ FAIL
+agent v1 -> run_eval.py exit code 1

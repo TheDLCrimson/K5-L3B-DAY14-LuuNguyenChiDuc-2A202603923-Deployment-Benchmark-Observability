@@ -931,3 +931,16 @@ These go beyond the checker, run against the built image with a Redis limited to
 | `docker stop` with 30 requests of 3 s each running | All 30 finished, exit code 0 |
 | Logs | One JSON object per line, without the API key, question or query string |
 | `ENVIRONMENT=production` | API docs return 404; without `AGENT_API_KEY` the container exits with code 1 |
+
+## AI log
+
+Tool used: Claude Code (Anthropic), on 26/11/2026.
+
+| Kind of use | What I asked for | What I received | My part, and how it was checked |
+| --- | --- | --- | --- |
+| Drafting answers | Work through the exercises of Parts 1-5 | Draft answers built on commands run on my laptop, with their real output and the flaws found | I went through the lab part by part and committed after each stage; the outputs and measurements come from those runs |
+| Writing code | Build the Part 6 agent to the checklist, and the Part 7 changes (question-length metric, knowledge base entries, CI job, Dockerfile fix) | Code and configuration in `06-lab-complete/` and `.github/` | Checked with the unmodified `check_production_ready.py` (12/12) and with concurrency, failure and shutdown tests |
+| Research | Render's current Blueprint rules | A summary of the official documentation | Confirmed by a successful Blueprint deployment |
+| Deployment | Deploy to Render and test it | `render.yaml`, `DEPLOYMENT.md` and a test script that never prints the key | I chose Render, created the Blueprint services and ran the test with my own key; the first run returned 401 because the wrong value reached the server, and the rerun passed |
+| Experiments and report | Run the load tests, evals, scaling and failure experiments, and write `BENCHMARK_REPORT.md` | Scripts that ran them on my laptop, the JSON and CSV reports and the written analysis | I captured the Render, Grafana, Jaeger and Prometheus screenshots and retook the two traces so the duration and exception show; the report's numbers were checked against the files by script |
+| Review | Look for secrets, personal data and mismatches | Fixes such as removing a local file path from the eval reports | No secret is committed; the API key exists only on Render |

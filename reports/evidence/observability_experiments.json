@@ -1,0 +1,600 @@
+{
+  "promtool": {
+    "exit": 0,
+    "output": "Processing test file: /p/alert_rules_test.yml\n  SUCCESS"
+  },
+  "scale_1": {
+    "panels_at_110s": {
+      "traffic_rps": 61.709091,
+      "error_rate": 0.012375,
+      "p50_s": 0.176407,
+      "p95_s": 0.293269,
+      "p99_s": 1.821368,
+      "avg_s": 0.231041,
+      "llm_p95_s": 0.197771,
+      "instances_up": 1.0,
+      "input_tokens_s": 4759.2,
+      "output_tokens_s": 2503.963636,
+      "cost_usd_per_hour_5m": 5.831229,
+      "cost_usd_per_hour_1m": 7.978529,
+      "retrieval_hit_ratio": 1.0
+    },
+    "per_instance_rps": {
+      "172.22.0.7:8000": 61.71
+    },
+    "docker_stats_at_80s": [
+      "k5-day14-observability-agent-1 cpu=18.76% mem=60.78MiB / 256MiB",
+      "k5-day14-observability-grafana-1 cpu=1.15% mem=256.5MiB / 7.639GiB",
+      "k5-day14-observability-jaeger-1 cpu=0.07% mem=106MiB / 7.639GiB",
+      "k5-day14-observability-locust-1 cpu=0.00% mem=42.51MiB / 7.639GiB",
+      "k5-day14-observability-locust-run-fd0ddf3f910d cpu=10.24% mem=50.47MiB / 7.639GiB",
+      "k5-day14-observability-nginx-1 cpu=1.96% mem=4.738MiB / 7.639GiB",
+      "k5-day14-observability-prometheus-1 cpu=0.15% mem=56.91MiB / 7.639GiB"
+    ],
+    "locust_exit": 1,
+    "agent_containers_after_run": 1
+  },
+  "scale_3": {
+    "panels_at_110s": {
+      "traffic_rps": 62.327273,
+      "error_rate": 0.007876,
+      "p50_s": 0.17589,
+      "p95_s": 0.293166,
+      "p99_s": 1.809556,
+      "avg_s": 0.22815,
+      "llm_p95_s": 0.197582,
+      "instances_up": 3.0,
+      "input_tokens_s": 4827.509091,
+      "output_tokens_s": 2538.363636,
+      "cost_usd_per_hour_5m": 6.010394,
+      "cost_usd_per_hour_1m": 8.08972,
+      "retrieval_hit_ratio": 1.0
+    },
+    "per_instance_rps": {
+      "172.22.0.7:8000": 20.96,
+      "172.22.0.8:8000": 20.71,
+      "172.22.0.9:8000": 20.65
+    },
+    "docker_stats_at_80s": [
+      "k5-day14-observability-agent-1 cpu=7.19% mem=59.71MiB / 256MiB",
+      "k5-day14-observability-agent-2 cpu=8.25% mem=55.29MiB / 256MiB",
+      "k5-day14-observability-agent-3 cpu=7.47% mem=55.88MiB / 256MiB",
+      "k5-day14-observability-grafana-1 cpu=1.24% mem=254.8MiB / 7.639GiB",
+      "k5-day14-observability-jaeger-1 cpu=0.09% mem=145.9MiB / 7.639GiB",
+      "k5-day14-observability-locust-1 cpu=0.00% mem=42.51MiB / 7.639GiB",
+      "k5-day14-observability-locust-run-c022d28b77c7 cpu=12.11% mem=49.38MiB / 7.639GiB",
+      "k5-day14-observability-nginx-1 cpu=2.57% mem=5.133MiB / 7.639GiB",
+      "k5-day14-observability-prometheus-1 cpu=1.17% mem=59.72MiB / 7.639GiB"
+    ],
+    "locust_exit": 1,
+    "agent_containers_after_run": 3
+  },
+  "ex74": {
+    "panels": {
+      "traffic_rps": 18.763636,
+      "error_rate": 0.007752,
+      "p50_s": 0.173601,
+      "p95_s": 0.293156,
+      "p99_s": 1.833548,
+      "avg_s": 0.23237,
+      "llm_p95_s": 0.197966,
+      "instances_up": 2.0,
+      "input_tokens_s": 1455.8,
+      "output_tokens_s": 768.290909,
+      "cost_usd_per_hour_5m": 4.325775,
+      "cost_usd_per_hour_1m": 2.44564,
+      "retrieval_hit_ratio": 1.0
+    },
+    "per_instance_rps": {
+      "172.22.0.7:8000": 9.38,
+      "172.22.0.8:8000": 9.38
+    },
+    "curl_metrics": "HTTP/1.1 404 Not Found\nServer: nginx/1.28.3\nDate: Thu, 26 Nov 2026 09:59:52 GMT\nContent-Type: text/html\nContent-Length: 153\nConnection: keep-alive\n\n<html>\n<head><title>404 Not Found</title></head>\n<body>\n<center><h1>404 Not Found</h1></center>\n<hr><center>nginx/1.28.3</center>\n</body>\n</html>\n",
+    "curl_ask": [
+      "HTTP/1.1 200 OK\nServer: nginx/1.28.3\nDate: Thu, 26 Nov 2026 09:59:52 GMT\nContent-Type: application/json\nContent-Length: 449\nConnection: keep-alive\nx-request-id: a0c37c265aa1\nx-trace-id: 542e8b7d64be3d8ccfa5b44473392c67\nX-Served-By: 172.22.0.8:8000\n\n{\"answer\":\"Distributed tracing ghi lại một request đi qua những bước nào. Mỗi bước là một span có thời gian bắt đầu, kết thúc và attributes. OpenTelemetry thu thập trace và gửi tới Jaeger để xem.\",\"model\":\"mock-llm-small\",\"agent_version\":\"v2\",\"usage\":{\"input_tokens\":81,\"output_tokens\":46,\"cost_usd\":3.975e-05},\"llm_latency_ms\":192.9,\"request_id\":\"a0c37c265aa1\",\"trace_id\":\"542e8b7d64be3d8ccfa5b44473392c67\"}",
+      "HTTP/1.1 200 OK\nServer: nginx/1.28.3\nDate: Thu, 26 Nov 2026 09:59:52 GMT\nContent-Type: application/json\nContent-Length: 449\nConnection: keep-alive\nx-request-id: 000f142f2bca\nx-trace-id: 5d72ca2caae6f3978c83e675b0c75361\nX-Served-By: 172.22.0.7:8000\n\n{\"answer\":\"Distributed tracing ghi lại một request đi qua những bước nào. Mỗi bước là một span có thời gian bắt đầu, kết thúc và attributes. OpenTelemetry thu thập trace và gửi tới Jaeger để xem.\",\"model\":\"mock-llm-small\",\"agent_version\":\"v2\",\"usage\":{\"input_tokens\":81,\"output_tokens\":46,\"cost_usd\":3.975e-05},\"llm_latency_ms\":156.9,\"request_id\":\"000f142f2bca\",\"trace_id\":\"5d72ca2caae6f3978c83e675b0c75361\"}",
+      "HTTP/1.1 200 OK\nServer: nginx/1.28.3\nDate: Thu, 26 Nov 2026 09:59:52 GMT\nContent-Type: application/json\nContent-Length: 449\nConnection: keep-alive\nx-request-id: cd014af9a5ce\nx-trace-id: 532b85c08c70fcaed79d073d06eabdf4\nX-Served-By: 172.22.0.8:8000\n\n{\"answer\":\"Distributed tracing ghi lại một request đi qua những bước nào. Mỗi bước là một span có thời gian bắt đầu, kết thúc và attributes. OpenTelemetry thu thập trace và gửi tới Jaeger để xem.\",\"model\":\"mock-llm-small\",\"agent_version\":\"v2\",\"usage\":{\"input_tokens\":81,\"output_tokens\":46,\"cost_usd\":3.975e-05},\"llm_latency_ms\":164.3,\"request_id\":\"cd014af9a5ce\",\"trace_id\":\"532b85c08c70fcaed79d073d06eabdf4\"}"
+    ]
+  },
+  "exp_A": {
+    "change": "MOCK_ERROR_RATE=0.2",
+    "expected": "AgentHighErrorRate",
+    "apply_took_s": 4.0,
+    "pending_after_s": 24.1,
+    "firing_after_s": 84.5,
+    "first_seen_s": {
+      "AgentInstanceDown:pending": 4.0,
+      "LLMCostBurnRateHigh:firing": 4.0,
+      "AgentHighErrorRate:pending": 24.1,
+      "AgentHighErrorRate:firing": 84.5
+    },
+    "panels_before": {
+      "traffic_rps": 18.963636,
+      "error_rate": 0.004794,
+      "p50_s": 0.17457,
+      "p95_s": 0.293243,
+      "p99_s": 1.831774,
+      "avg_s": 0.232068,
+      "llm_p95_s": 0.197925,
+      "instances_up": 2.0,
+      "input_tokens_s": 1475.527273,
+      "output_tokens_s": 775.545455,
+      "cost_usd_per_hour_5m": 2.425594,
+      "cost_usd_per_hour_1m": 2.471963,
+      "retrieval_hit_ratio": 1.0
+    },
+    "panels_at_end": {
+      "traffic_rps": 18.563636,
+      "error_rate": 0.197845,
+      "p50_s": 0.166204,
+      "p95_s": 0.291915,
+      "p99_s": 1.7958,
+      "avg_s": 0.213403,
+      "llm_p95_s": 0.197991,
+      "instances_up": 2.0,
+      "input_tokens_s": 1163.618182,
+      "output_tokens_s": 611.472727,
+      "cost_usd_per_hour_5m": 2.205437,
+      "cost_usd_per_hour_1m": 1.949135,
+      "retrieval_hit_ratio": 1.0
+    },
+    "per_instance_rps": {
+      "172.22.0.7:8000": 9.27,
+      "172.22.0.8:8000": 9.29
+    },
+    "started": "17:09:54"
+  },
+  "exp_B": {
+    "change": "MOCK_SLOW_RATE=0.3",
+    "expected": "AgentHighLatencyP95",
+    "apply_took_s": 2.2,
+    "pending_after_s": 20.3,
+    "firing_after_s": 140.6,
+    "first_seen_s": {
+      "LLMCostBurnRateHigh:firing": 2.2,
+      "AgentInstanceDown:pending": 6.2,
+      "AgentHighLatencyP95:pending": 20.3,
+      "AgentHighLatencyP95:firing": 140.6
+    },
+    "panels_before": {
+      "traffic_rps": 18.890909,
+      "error_rate": 0.010587,
+      "p50_s": 0.1733,
+      "p95_s": 0.290307,
+      "p99_s": 1.763864,
+      "avg_s": 0.219033,
+      "llm_p95_s": 0.197078,
+      "instances_up": 2.0,
+      "input_tokens_s": 1452.345455,
+      "output_tokens_s": 761.709091,
+      "cost_usd_per_hour_5m": 2.396917,
+      "cost_usd_per_hour_1m": 2.429558,
+      "retrieval_hit_ratio": 1.0
+    },
+    "panels_at_end": {
+      "traffic_rps": 14.6,
+      "error_rate": 0.006227,
+      "p50_s": 0.21523,
+      "p95_s": 1.920652,
+      "p99_s": 1.98413,
+      "avg_s": 0.661178,
+      "llm_p95_s": 1.921146,
+      "instances_up": 2.0,
+      "input_tokens_s": 1138.527273,
+      "output_tokens_s": 602.436364,
+      "cost_usd_per_hour_5m": 2.09654,
+      "cost_usd_per_hour_1m": 1.916067,
+      "retrieval_hit_ratio": 1.0
+    },
+    "per_instance_rps": {
+      "172.22.0.7:8000": 7.36,
+      "172.22.0.8:8000": 7.24
+    },
+    "started": "17:21:32"
+  },
+  "exp_D": {
+    "change": "docker pause k5-day14-observability-agent-1",
+    "expected": "AgentInstanceDown",
+    "apply_took_s": 0.1,
+    "pending_after_s": 10.1,
+    "firing_after_s": 40.2,
+    "first_seen_s": {
+      "AgentInstanceDown:pending": 10.1,
+      "AgentInstanceDown:firing": 40.2
+    },
+    "panels_before": {
+      "traffic_rps": 14.163636,
+      "error_rate": 0.007702,
+      "p50_s": 0.172736,
+      "p95_s": 0.291987,
+      "p99_s": 1.814524,
+      "avg_s": 0.227311,
+      "llm_p95_s": 0.197653,
+      "instances_up": 2.0,
+      "input_tokens_s": 1097.909091,
+      "output_tokens_s": 579.545455,
+      "cost_usd_per_hour_5m": 1.997392,
+      "cost_usd_per_hour_1m": 1.844689,
+      "retrieval_hit_ratio": 1.0
+    },
+    "panels_at_end": {
+      "traffic_rps": 13.624137,
+      "error_rate": 0.009612,
+      "p50_s": 0.174934,
+      "p95_s": 0.295442,
+      "p99_s": 1.862921,
+      "avg_s": 0.241761,
+      "llm_p95_s": 0.198642,
+      "instances_up": 1.0,
+      "input_tokens_s": 1054.369733,
+      "output_tokens_s": 555.566512,
+      "cost_usd_per_hour_5m": 1.861786,
+      "cost_usd_per_hour_1m": 1.769213,
+      "retrieval_hit_ratio": 1.0
+    },
+    "per_instance_rps": {
+      "172.22.0.7:8000": 2.74,
+      "172.22.0.8:8000": 10.88
+    },
+    "started": "17:24:49",
+    "nginx_status_counts_while_paused": {
+      "200": 1309,
+      "504": 30,
+      "503": 15
+    },
+    "agent_5xx_by_status_while_paused": {
+      "200": 1937.6,
+      "503": 16.2
+    },
+    "nginx_504_sample": [
+      "nginx-1  | 172.22.0.9 - - [26/Nov/2026:10:24:59 +0000] \"POST /ask HTTP/1.1\" 504 167 \"-\" \"python-requests/2.34.2\"",
+      "nginx-1  | 172.22.0.9 - - [26/Nov/2026:10:24:59 +0000] \"POST /ask HTTP/1.1\" 504 167 \"-\" \"python-requests/2.34.2\""
+    ],
+    "panels_after_45s_more": {
+      "traffic_rps": 17.963636,
+      "error_rate": 0.009109,
+      "p50_s": 0.176087,
+      "p95_s": 0.291962,
+      "p99_s": 1.794167,
+      "avg_s": 0.225282,
+      "llm_p95_s": 0.197387,
+      "instances_up": 1.0,
+      "input_tokens_s": 1392.563636,
+      "output_tokens_s": 733.727273,
+      "cost_usd_per_hour_5m": 1.853502,
+      "cost_usd_per_hour_1m": 2.336835,
+      "retrieval_hit_ratio": 1.0
+    }
+  },
+  "exp_E": {
+    "change": "AGENT_VERSION=v1",
+    "expected": null,
+    "apply_took_s": 3.6,
+    "pending_after_s": null,
+    "firing_after_s": null,
+    "first_seen_s": {
+      "AgentInstanceDown:pending": 5.6
+    },
+    "panels_before": {
+      "traffic_rps": 19.319321,
+      "error_rate": 0.007528,
+      "p50_s": 0.17847,
+      "p95_s": 0.294206,
+      "p99_s": 1.856968,
+      "avg_s": 0.379461,
+      "llm_p95_s": 0.197859,
+      "instances_up": 2.0,
+      "input_tokens_s": 1499.733537,
+      "output_tokens_s": 789.33311,
+      "cost_usd_per_hour_5m": 1.893423,
+      "cost_usd_per_hour_1m": 2.515047,
+      "retrieval_hit_ratio": 1.0
+    },
+    "panels_at_end": {
+      "traffic_rps": 19.018182,
+      "error_rate": 0.012428,
+      "p50_s": 0.150395,
+      "p95_s": 0.196907,
+      "p99_s": 1.651333,
+      "avg_s": 0.180308,
+      "llm_p95_s": 0.1964,
+      "instances_up": 2.0,
+      "input_tokens_s": 688.4,
+      "output_tokens_s": 375.2,
+      "cost_usd_per_hour_5m": 1.421143,
+      "cost_usd_per_hour_1m": 1.182168,
+      "retrieval_hit_ratio": null
+    },
+    "per_instance_rps": {
+      "172.22.0.7:8000": 9.4,
+      "172.22.0.8:8000": 9.62
+    },
+    "started": "17:26:21"
+  },
+  "exp_C": {
+    "change": "LLM_MODEL=mock-llm-large",
+    "expected": "LLMCostBurnRateHigh",
+    "apply_took_s": 2.9,
+    "pending_after_s": 23.0,
+    "firing_after_s": 143.5,
+    "first_seen_s": {
+      "AgentInstanceDown:pending": 2.9,
+      "LLMCostBurnRateHigh:pending": 23.0,
+      "LLMCostBurnRateHigh:firing": 143.5
+    },
+    "panels_before": {
+      "traffic_rps": 14.895465,
+      "error_rate": 0.012659,
+      "p50_s": 0.150249,
+      "p95_s": 0.196599,
+      "p99_s": 1.587134,
+      "avg_s": 0.176961,
+      "llm_p95_s": 0.196179,
+      "instances_up": 2.0,
+      "input_tokens_s": 541.878583,
+      "output_tokens_s": 294.366851,
+      "cost_usd_per_hour_5m": 1.382671,
+      "cost_usd_per_hour_1m": 0.92838,
+      "retrieval_hit_ratio": null
+    },
+    "panels_at_end": {
+      "traffic_rps": 15.818182,
+      "error_rate": 0.010345,
+      "p50_s": 0.411053,
+      "p95_s": 0.684701,
+      "p99_s": 1.854348,
+      "avg_s": 0.477555,
+      "llm_p95_s": 0.495682,
+      "instances_up": 2.0,
+      "input_tokens_s": 1228.145455,
+      "output_tokens_s": 649.0,
+      "cost_usd_per_hour_5m": 15.758222,
+      "cost_usd_per_hour_1m": 34.417309,
+      "retrieval_hit_ratio": 1.0
+    },
+    "per_instance_rps": {
+      "172.22.0.7:8000": 7.82,
+      "172.22.0.8:8000": 8.0
+    },
+    "started": "17:30:05"
+  },
+  "final": {
+    "collected": "17:39:21",
+    "alerts": {
+      "AgentHighErrorRate": "firing",
+      "AgentHighLatencyP95": "firing"
+    },
+    "panels": {
+      "traffic_rps": 15.309091,
+      "error_rate": 0.194774,
+      "p50_s": 0.195012,
+      "p95_s": 1.898309,
+      "p99_s": 1.979662,
+      "avg_s": 0.583488,
+      "llm_p95_s": 1.918116,
+      "instances_up": 2.0,
+      "input_tokens_s": 963.272727,
+      "output_tokens_s": 507.218182,
+      "cost_usd_per_hour_5m": 1.620853,
+      "cost_usd_per_hour_1m": 1.615759,
+      "retrieval_hit_ratio": 1.0
+    },
+    "per_instance_rps": {
+      "172.22.0.2:8000": 7.55,
+      "172.22.0.5:8000": 7.76
+    },
+    "traces_examined": 395,
+    "error_traces": 79,
+    "slow_trace": {
+      "trace_id": "389e2ee43cdf2493c90f482c0b89a01c",
+      "total_ms": 1742.0,
+      "url": "http://localhost:16686/trace/389e2ee43cdf2493c90f482c0b89a01c",
+      "longest_child": {
+        "name": "chat mock-llm-small",
+        "ms": 1717.4,
+        "percent": 98.6
+      },
+      "spans": [
+        {
+          "name": "POST /ask",
+          "ms": 1742.0,
+          "status": {},
+          "attributes": {
+            "http.flavor": "1.1",
+            "http.host": "172.22.0.2:8000",
+            "http.method": "POST",
+            "http.route": "/ask",
+            "http.scheme": "http",
+            "http.server_name": "nginx",
+            "http.status_code": "200",
+            "http.target": "/ask",
+            "http.url": "http://nginx/ask",
+            "http.user_agent": "python-requests/2.34.2",
+            "net.host.port": "8000",
+            "net.peer.ip": "172.22.0.7",
+            "net.peer.port": "32774"
+          },
+          "events": []
+        },
+        {
+          "name": "agent.run",
+          "ms": 1740.0,
+          "status": {},
+          "attributes": {
+            "agent.question.length": "42",
+            "agent.version": "v2"
+          },
+          "events": []
+        },
+        {
+          "name": "agent.retrieve_context",
+          "ms": 22.5,
+          "status": {},
+          "attributes": {
+            "retrieval.documents": "1"
+          },
+          "events": []
+        },
+        {
+          "name": "chat mock-llm-small",
+          "ms": 1717.4,
+          "status": {},
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.provider.name": "mock",
+            "gen_ai.request.model": "mock-llm-small",
+            "gen_ai.usage.input_tokens": "74",
+            "gen_ai.usage.output_tokens": "37",
+            "llm.cost_usd": 3.3299999999999996e-05
+          },
+          "events": []
+        }
+      ],
+      "log_lines": [
+        {
+          "ts": "2026-11-26T10:39:11.670051+00:00",
+          "level": "INFO",
+          "service": "observable-agent",
+          "instance": "c20084d3cbb1",
+          "event": "llm_call",
+          "trace_id": "389e2ee43cdf2493c90f482c0b89a01c",
+          "span_id": "8a3ff1607983becc",
+          "request_id": "d6db1330073d",
+          "model": "mock-llm-small",
+          "agent_version": "v2",
+          "input_tokens": 74,
+          "output_tokens": 37,
+          "cost_usd": 3.3e-05,
+          "llm_ms": 1683.6
+        },
+        {
+          "ts": "2026-11-26T10:39:11.670562+00:00",
+          "level": "INFO",
+          "service": "observable-agent",
+          "instance": "c20084d3cbb1",
+          "event": "http_request",
+          "trace_id": "389e2ee43cdf2493c90f482c0b89a01c",
+          "span_id": "8a3ff1607983becc",
+          "request_id": "d6db1330073d",
+          "method": "POST",
+          "route": "/ask",
+          "status": 200,
+          "ms": 1741.4
+        }
+      ]
+    },
+    "error_trace": {
+      "trace_id": "38b6fbbfb664e546d8b8140bb4efede6",
+      "total_ms": 89.9,
+      "url": "http://localhost:16686/trace/38b6fbbfb664e546d8b8140bb4efede6",
+      "longest_child": {
+        "name": "chat mock-llm-small",
+        "ms": 68.7,
+        "percent": 76.4
+      },
+      "spans": [
+        {
+          "name": "POST /ask",
+          "ms": 89.9,
+          "status": {
+            "code": 2
+          },
+          "attributes": {
+            "http.flavor": "1.1",
+            "http.host": "172.22.0.2:8000",
+            "http.method": "POST",
+            "http.route": "/ask",
+            "http.scheme": "http",
+            "http.server_name": "nginx",
+            "http.status_code": "503",
+            "http.target": "/ask",
+            "http.url": "http://nginx/ask",
+            "http.user_agent": "python-requests/2.34.2",
+            "net.host.port": "8000",
+            "net.peer.ip": "172.22.0.7",
+            "net.peer.port": "32774"
+          },
+          "events": []
+        },
+        {
+          "name": "agent.run",
+          "ms": 88.4,
+          "status": {
+            "message": "LLMError: Upstream LLM error: 503 Service Unavailable (mock)",
+            "code": 2
+          },
+          "attributes": {
+            "agent.question.length": "44",
+            "agent.version": "v2"
+          },
+          "events": [
+            {
+              "name": "exception",
+              "exception.escaped": "False",
+              "exception.message": "Upstream LLM error: 503 Service Unavailable (mock)",
+              "exception.type": "utils.mock_llm.LLMError"
+            }
+          ]
+        },
+        {
+          "name": "agent.retrieve_context",
+          "ms": 19.2,
+          "status": {},
+          "attributes": {
+            "retrieval.documents": "1"
+          },
+          "events": []
+        },
+        {
+          "name": "chat mock-llm-small",
+          "ms": 68.7,
+          "status": {
+            "message": "LLMError: Upstream LLM error: 503 Service Unavailable (mock)",
+            "code": 2
+          },
+          "attributes": {
+            "error.type": "upstream_unavailable",
+            "gen_ai.operation.name": "chat",
+            "gen_ai.provider.name": "mock",
+            "gen_ai.request.model": "mock-llm-small"
+          },
+          "events": [
+            {
+              "name": "exception",
+              "exception.escaped": "False",
+              "exception.message": "Upstream LLM error: 503 Service Unavailable (mock)",
+              "exception.type": "utils.mock_llm.LLMError"
+            }
+          ]
+        }
+      ],
+      "log_lines": [
+        {
+          "ts": "2026-11-26T10:39:17.739434+00:00",
+          "level": "INFO",
+          "service": "observable-agent",
+          "instance": "c20084d3cbb1",
+          "event": "llm_error",
+          "trace_id": "38b6fbbfb664e546d8b8140bb4efede6",
+          "span_id": "1cb38d209bc79b84",
+          "request_id": "517ed0222f66",
+          "error": "Upstream LLM error: 503 Service Unavailable (mock)"
+        },
+        {
+          "ts": "2026-11-26T10:39:17.739700+00:00",
+          "level": "INFO",
+          "service": "observable-agent",
+          "instance": "c20084d3cbb1",
+          "event": "http_request",
+          "trace_id": "38b6fbbfb664e546d8b8140bb4efede6",
+          "span_id": "1cb38d209bc79b84",
+          "request_id": "517ed0222f66",
+          "method": "POST",
+          "route": "/ask",
+          "status": 503,
+          "ms": 89.4
+        }
+      ]
+    }
+  }
+}
