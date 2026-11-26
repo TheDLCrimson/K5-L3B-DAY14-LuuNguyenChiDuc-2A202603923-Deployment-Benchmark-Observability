@@ -113,6 +113,7 @@ The script exits with code 1 when accuracy is too low or a question that passed 
 To block the merge, the `eval` check must also be marked as required in the branch protection rules.
 The job's steps were run in a clean Linux container (`reports/evidence/ci_gate_check.txt`): v2 exited with 0, and v1 exited with 1 with 22 regressions.
 Run by hand against the first v2 report, v1 also exited with 1 (20 regressions, in `reports/evidence/develop_benchmark_run.log`).
+On GitHub Actions the job passed on commit `e3a5210` with 23 of 23 and no regressions ([run 45808521851](../../actions/runs/45808521851)).
 
 ---
 
