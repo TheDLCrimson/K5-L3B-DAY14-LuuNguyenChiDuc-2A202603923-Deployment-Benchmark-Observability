@@ -1,5 +1,9 @@
 # Part 6 — Final Project: Production-ready AI Agent
 
+> **This fork holds the completed solution** (`PASS 12/12`, deployed as described in [DEPLOYMENT.md](../DEPLOYMENT.md)).
+> The text below is the original lab brief.
+> `/ask` answers 401 until `AGENT_API_KEY` is set, so follow the key step under "Chạy local".
+
 Bạn tự xây một AI agent đủ chuẩn production từ **bản khung** trong thư mục này, kết hợp mọi thứ đã học ở Part 1–5.
 Mọi file đều đã có sẵn, phần việc của bạn nằm ở các chỗ ghi `TODO`. Bản khung chạy được nhưng **chưa đạt tiêu chí nào**.
 
@@ -84,6 +88,8 @@ Script tự khởi động agent của bạn, gọi API thật, build và chạy
 ```bash
 pip install -r requirements.txt
 cp .env.example .env
+# Docker Compose reads the key from .env (a local test value; never commit .env)
+echo "AGENT_API_KEY=dev-key" >> .env
 
 # Chạy nhanh không cần Docker (cần Redis riêng nếu muốn test rate limit thật)
 AGENT_API_KEY=dev-key uvicorn app.main:app --reload

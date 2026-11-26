@@ -58,7 +58,7 @@ A separate run compared the client's latency with the agent's request log (`repo
 | 50 | 445.6 | 215.0 |
 | 100 | 3970.3 | 335.8 |
 
-The delay builds up before a request reaches the agent's code, in the load generator or the connection layer, so the 100 row does not show the agent's capacity.
+The extra time is spent outside the agent's request handling, in the load generator or the connection layer, so the 100 row does not show the agent's capacity.
 
 The same table shows how noisy short runs are: p95 at concurrency 10 was 1661.1 ms in one run and 222.1 ms in the other.
 The run takes 300 requests and about 3% are slow, so it sits close to the 5% share that decides p95.
@@ -103,7 +103,7 @@ The same two entries were copied to `production/utils/mock_llm.py`.
 
 **Nhận xét về trade-off chất lượng / chi phí / latency giữa v1 và v2:**
 
-v2 uses 1.9 times the tokens per question (109.0 against 56.8) and 1.9 times the total cost, because the retrieved document makes the prompt longer.
+v2 uses 1.9 times the tokens per question (109.0 against 56.8) and 1.9 times the total cost, because the retrieved document lengthens both the prompt and the answer.
 Its eval p50 latency is about 21 ms higher (194.2 against 173.1 ms).
 In return accuracy rises from 4.3% to 91.3%, so each **correct** answer is about 11 times cheaper (0.00003616 against 0.00040035 USD).
 Cost per question would favour v1, although v1 almost never answers correctly; cost per correct answer measures what the money buys.
@@ -130,6 +130,7 @@ Adding `ENV PYTHONUSERBASE=/home/agent/.local` fixed it.
 1. **p95 and average:** p50 173.6 ms, average 232.4 ms, p95 293.2 ms, p99 1833.5 ms.
    p95 is only about 61 ms above the average, but p99 is about 8 times the average: a small group of requests (3% are made slow) waits far longer.
    The average hides them, and p95 does not see them while they are under 5%.
+   The error rate at the same moment was 0.8%, close to the mock model's 1%.
 2. **Balance:** yes, each of the 2 instances served 9.38 requests per second.
 3. **Input and output tokens:** 1455.8 against 768.3 tokens per second, because each prompt carries the system prompt, the retrieved document and the question, while the answer is only the document text.
 4. **`curl http://localhost:8080/metrics`:** `404 Not Found`, because Nginx blocks that path.
@@ -234,7 +235,7 @@ The first files are in `benchmark-results/as-written/`, and the readings that sh
 ## 6. Kết luận
 
 - 3 điều bạn học được về benchmark & observability:
-  1. A benchmark can measure the test setup instead of the service: `localhost` added up to 2 s per connection on Windows, the load generator was the limit at concurrency 100, and a scale test silently ran with the wrong number of instances.
+  1. A benchmark can measure the test setup instead of the service: `localhost` added up to 2 s per connection on Windows, at concurrency 100 the delay came from outside the agent, and a scale test silently ran with the wrong number of instances.
   2. Percentiles show who is affected: with 10% slow requests the average was 365 ms while p95 was 1.7 s.
   3. Healthy infrastructure metrics say nothing about correct answers, and each metric sees only its own service: the weak v1 raised no alert, and Nginx's 504 errors never appeared in the agent's metrics.
 - Nếu đưa agent này lên production thật, bạn sẽ thêm metric / alert nào nữa?
