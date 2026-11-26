@@ -165,3 +165,242 @@ These showed up when running it, and Part 6 has to avoid them.
    Sending `not-json` returned `500 Internal Server Error` instead of a 4xx.
 7. **Readiness checks only a flag.**
    `/ready` does not test any dependency, so it would stay 200 if a database or Redis were down.
+
+## Part 2: Docker
+
+Measured on 26/11/2026 with Docker 29.9.3 on Docker Desktop for Windows.
+Antivirus HTTPS scanning on this machine breaks `pip` inside containers, so the builds added `--build-context python:3.11=docker-image://local-ca/python:3.11` (and the same for `python:3.11-slim`).
+That base is the official image plus the local root certificate, a layer of about 0.4 MB, and the lab's Dockerfiles are unchanged.
+
+### Exercise 2.1: Dockerfile questions
+
+File: `02-docker/develop/Dockerfile`.
+
+1. **Base image:** `python:3.11` (line 8), the full Debian-based Python image with compilers and other build tools, 1.6 GB on disk.
+2. **Working directory:** `/app` (line 11).
+   Later `COPY`, `RUN` and `CMD` instructions work relative to it, and `pwd` inside the container printed `/app`.
+3. **Why copy `requirements.txt` first (lines 14-20):** Docker caches each layer and reuses it while the instruction, the copied files and all earlier layers are unchanged.
+   Dependencies change rarely and code changes often, so installing before copying the code keeps the install layer cached.
+   Test on a copy of the files: add one line to `app.py` and rebuild, once with the lab's order and once with a variant that runs `COPY . .` before `pip install`.
+
+   | Order | Rebuild time | `pip install` step |
+   | --- | --- | --- |
+   | `requirements.txt` first (lab's Dockerfile) | 4.8 s | `CACHED` |
+   | All files first (test variant) | 42.5 s | ran again, 30.6 s |
+
+4. **`CMD` or `ENTRYPOINT`:** `CMD` is the default command, and anything typed after the image name replaces it.
+   `ENTRYPOINT` is the fixed executable, anything typed after the image name is appended to it as arguments, and only `--entrypoint` replaces it.
+   When both exist, `CMD` supplies the default arguments of `ENTRYPOINT`.
+   This image uses only `CMD ["python", "app.py"]` (line 30), so it can be replaced:
+
+   ```text
+   $ docker run --rm my-agent:develop python --version
+   Python 3.11.18
+   ```
+
+   The exec (JSON array) form also makes Python process 1, so it receives the `SIGTERM` sent by `docker stop`.
+
+### Exercise 2.2: Build and run
+
+Built from the repo root, because the Dockerfile's `COPY` paths start there:
+
+```bash
+docker build -f 02-docker/develop/Dockerfile -t my-agent:develop .
+docker run -d --name p2-develop -p 8000:8000 my-agent:develop
+```
+
+As in Part 1, the JSON body from `CODE_LAB.md` is rejected and the query parameter works:
+
+```text
+$ curl -sS -i -X POST http://localhost:8000/ask -H 'Content-Type: application/json' -d '{"question": "What is Docker?"}'
+HTTP/1.1 422 Unprocessable Entity
+date: Thu, 26 Nov 2026 07:34:32 GMT
+server: uvicorn
+content-length: 94
+content-type: application/json
+
+{"detail":[{"type":"missing","loc":["query","question"],"msg":"Field required","input":null}]}
+
+$ curl -sS -i -X POST 'http://localhost:8000/ask?question=What%20is%20Docker%3F'
+HTTP/1.1 200 OK
+date: Thu, 26 Nov 2026 07:34:32 GMT
+server: uvicorn
+content-length: 103
+content-type: application/json
+
+{"answer":"Container là cách đóng gói app để chạy ở mọi nơi. Build once, run anywhere!"}
+```
+
+Debugging the container with `docker exec` showed that it runs as `root` and ships `gcc` and `pip`:
+
+```text
+$ docker exec p2-develop sh -c "whoami; pwd; ls; which gcc pip; cat /proc/1/cmdline"
+root
+/app
+__pycache__
+app.py
+requirements.txt
+utils
+/usr/bin/gcc
+/usr/local/bin/pip
+python app.py
+```
+
+`docker stop` finished in 1.5 s with exit code 0.
+
+**Image size:** `docker images` reports 1.67 GB disk usage (426 MB content size).
+
+### Exercise 2.3: Multi-stage build
+
+File: `02-docker/production/Dockerfile`.
+
+- **Stage 1, `builder` (lines 16-29):** starts from `python:3.11-slim`, installs `gcc` and `libpq-dev` with `apt-get`, then installs the Python packages into `/root/.local` with `pip install --user`.
+- **Stage 2, `runtime` (lines 36-72):** starts again from a clean `python:3.11-slim`, creates the non-root `appuser`, copies only the installed packages and the code, and adds a `HEALTHCHECK` and a 2-worker `uvicorn` command.
+- **Why it is smaller:** only the last stage becomes the image, so compilers, apt files and other build leftovers stay behind, and its base is the slim image.
+
+```bash
+docker build -f 02-docker/production/Dockerfile -t my-agent:advanced .
+```
+
+| Image | Disk usage | Content size | Bytes (`docker image inspect`) |
+| --- | --- | --- | --- |
+| `python:3.11` base | 1.6 GB | not recorded | 1,598,918,012 |
+| `python:3.11-slim` base | 187 MB | not recorded | 187,467,935 |
+| `my-agent:develop` | 1.67 GB | 426 MB | 1,668,178,313 |
+| `my-agent:builder` (`--target builder`) | 560 MB | 141 MB | 559,645,531 |
+| `my-agent:advanced` | **240 MB** | **57.5 MB** | 240,209,423 |
+
+- **Develop:** 1.67 GB
+- **Production:** 240 MB
+- **Difference:** 85.6% smaller by disk usage (86.5% by content size)
+
+Where the saving comes from:
+
+- The slim base accounts for 1,411 MB of the 1,428 MB saved.
+- The second stage keeps another 319 MB out of the final image (builder 560 MB, runtime 240 MB).
+  A single-stage slim build with the same steps would be about the builder's size, which is over the 500 MB limit of Part 6.
+- The build log shows `pip` downloading ready-made wheels, with no compiling, so `gcc` is not needed for these two requirements and only slows the build (the `apt-get` step took 239 s).
+
+Checks inside the final image:
+
+```text
+$ docker exec p2-advanced sh -c "whoami; which gcc pip uvicorn; cat /proc/1/cmdline"
+appuser
+/usr/local/bin/pip
+/home/appuser/.local/bin/uvicorn
+/usr/local/bin/python3.11 /home/appuser/.local/bin/uvicorn main:app --host 0.0.0.0 --port 8000 --workers 2
+```
+
+It runs as `appuser`, has no `gcc`, and `uvicorn` is process 1.
+`pip` is still there because the slim base includes it, although the section README says the final image has none.
+The health status was `healthy` after 35 s, and `docker stop` finished in 1.2 s with exit code 0.
+
+### Exercise 2.4: Docker Compose stack
+
+```text
+                 Client (my machine)
+                          |
+                          |  HTTP :80   (:443 is published, but nothing listens on it)
+                          v
+ +------------------- network "internal" (bridge) ---------------------+
+ |        nginx  (nginx:alpine)                                        |
+ |        reverse proxy, 10 req/s per IP with burst 20 (not /health)   |
+ |                          |                                          |
+ |                          |  http://agent:8000                       |
+ |                          v                                          |
+ |        agent  (built from the Dockerfile, 2 uvicorn workers)        |
+ |              |                                   |                  |
+ |              |  redis://redis:6379/0             |  http://qdrant:6333
+ |              v                                   v                  |
+ |        redis (redis:7-alpine)            qdrant (qdrant:v1.9.0)     |
+ |        volume redis_data                 volume qdrant_data         |
+ +---------------------------------------------------------------------+
+```
+
+- **Services:** four containers start, `nginx`, `agent`, `redis` and `qdrant`.
+- **Start order:** `redis` and `qdrant` must be healthy before `agent` starts (`depends_on` with `condition: service_healthy`), then `nginx` starts.
+- **Communication:** all four share the `internal` network and reach each other by service name through Docker's DNS.
+  Only `nginx` publishes ports, so the agent cannot be reached directly from the host.
+
+The compose file needs an `.env.local`, and an empty one is enough:
+
+```bash
+cd 02-docker/production
+touch .env.local
+docker compose -p k5-day14-docker up -d --build
+```
+
+On this machine the command also took a second `-f` file that sets the certificate base described above.
+
+```text
+SERVICE   IMAGE                   STATUS                    PORTS
+agent     k5-day14-docker-agent   Up 17 seconds (healthy)   8000/tcp
+nginx     nginx:alpine            Up 17 seconds             0.0.0.0:80->80/tcp, [::]:80->80/tcp, 0.0.0.0:443->443/tcp, [::]:443->443/tcp
+qdrant    qdrant/qdrant:v1.9.0    Up 29 seconds (healthy)   6333-6334/tcp
+redis     redis:7-alpine          Up 28 seconds (healthy)   6379/tcp
+```
+
+Tests through Nginx:
+
+```text
+$ curl -sS -i http://localhost/health
+HTTP/1.1 200 OK
+Server: nginx
+Date: Thu, 26 Nov 2026 07:38:49 GMT
+Content-Type: application/json
+Content-Length: 96
+Connection: keep-alive
+X-Frame-Options: DENY
+X-Content-Type-Options: nosniff
+X-XSS-Protection: 1; mode=block
+
+{"status":"ok","uptime_seconds":16.1,"version":"2.0.0","timestamp":"2026-11-26T07:38:49.112000"}
+
+$ curl -sS -i -X POST http://localhost/ask -H 'Content-Type: application/json' -d '{"question": "Explain microservices"}'
+HTTP/1.1 200 OK
+Server: nginx
+Date: Thu, 26 Nov 2026 07:38:49 GMT
+Content-Type: application/json
+Content-Length: 126
+Connection: keep-alive
+X-Frame-Options: DENY
+X-Content-Type-Options: nosniff
+X-XSS-Protection: 1; mode=block
+
+{"answer":"Đây là câu trả lời từ AI agent (mock). Trong production, đây sẽ là response từ OpenAI/Anthropic."}
+```
+
+Network isolation and service names:
+
+```text
+$ curl -sS -i http://localhost:8000/health
+curl: (7) Failed to connect to localhost port 8000 after 2230 ms: Could not connect to server
+
+$ docker compose exec agent python -c "<connect to redis:6379 and qdrant:6333>"
+redis:6379 -> 172.20.0.3 connected
+qdrant:6333 -> 172.20.0.2 connected
+```
+
+Rate limiting: 60 `POST /ask` requests, 30 at a time, gave 38 responses with 200 and 22 with 429, while 60 requests to `/health` all returned 200.
+One of the rejected responses, from a second burst:
+
+```text
+HTTP/1.1 429 Too Many Requests
+Server: nginx
+Date: Thu, 26 Nov 2026 07:39:17 GMT
+Content-Type: text/plain
+Content-Length: 45
+Connection: keep-alive
+
+{"error":"Too many requests","retry_after":1}
+```
+
+The stack was removed afterwards with `docker compose -p k5-day14-docker down -v`.
+
+**Problems found in this stack:**
+
+1. Redis and Qdrant run and are reachable, but `main.py` never uses `REDIS_URL` or `QDRANT_URL`, and `redis-cli dbsize` returned 0.
+2. The file header says the agent has 2 replicas, but one `agent` container started; the "2" in practice is the number of uvicorn workers.
+3. Port 443 is published, but `nginx.conf` only listens on 80, so an HTTPS request fails at the handshake.
+4. The 429 response is sent as `text/plain` without the security headers, because the `add_header` lines have no `always` flag and Nginx then skips them on error responses.
+5. The `version: "3.9"` line is obsolete, and Compose warns about it on every command.
