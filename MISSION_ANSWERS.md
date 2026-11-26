@@ -404,3 +404,485 @@ The stack was removed afterwards with `docker compose -p k5-day14-docker down -v
 3. Port 443 is published, but `nginx.conf` only listens on 80, so an HTTPS request fails at the handshake.
 4. The 429 response is sent as `text/plain` without the security headers, because the `add_header` lines have no `always` flag and Nginx then skips them on error responses.
 5. The `version: "3.9"` line is obsolete, and Compose warns about it on every command.
+
+## Part 4: API Security
+
+Run on 26/11/2026 with `python app.py` in each folder (Windows, Python 3.12.1, FastAPI 0.162.5, uvicorn 0.54.0).
+Keys and tokens are masked.
+
+### Exercise 4.1: API key authentication
+
+File: `04-api-gateway/develop/app.py`, started with `AGENT_API_KEY` set to the demo value from the lab instructions.
+
+- **Where is the key checked?**
+  `verify_api_key` (lines 39-54) reads the `X-API-Key` header (line 36), and `/ask` depends on it (line 70).
+  `/` and `/health` stay public.
+- **What happens with a wrong key?**
+  A missing key gives 401 and a wrong key gives 403, and the agent is not called.
+  The Part 6 contract asks for 401 in both cases.
+- **How to rotate the key?**
+  Change `AGENT_API_KEY` and restart, because it is read once at import (line 35).
+  After a restart with a new value, the old key got 403 and the new one 200.
+  With a single key all clients must switch at the same moment, so rotation without downtime would need the app to accept the old and new keys for a while.
+
+```text
+$ curl -sS -i -X POST -H 'Content-Type: application/json' -d '{"question": "Hello"}' http://localhost:8000/ask
+HTTP/1.1 401 Unauthorized
+date: Thu, 26 Nov 2026 07:44:36 GMT
+server: uvicorn
+content-length: 67
+content-type: application/json
+
+{"detail":"Missing API key. Include header: X-API-Key: <your-key>"}
+
+$ curl -sS -i -X POST -H 'X-API-Key: wrong-key' -H 'Content-Type: application/json' -d '{"question": "Hello"}' http://localhost:8000/ask
+HTTP/1.1 403 Forbidden
+date: Thu, 26 Nov 2026 07:44:36 GMT
+server: uvicorn
+content-length: 29
+content-type: application/json
+
+{"detail":"Invalid API key."}
+
+$ curl -sS -i -X POST -H "X-API-Key: $AGENT_API_KEY" -H 'Content-Type: application/json' -d '{"question": "Hello"}' http://localhost:8000/ask
+HTTP/1.1 200 OK
+date: Thu, 26 Nov 2026 07:44:36 GMT
+server: uvicorn
+content-length: 114
+content-type: application/json
+
+{"question":"Hello","answer":"Agent đang hoạt động tốt! (mock response) Hỏi thêm câu hỏi đi nhé."}
+```
+
+Weaknesses found:
+
+1. With `AGENT_API_KEY` unset, the default key written in line 35 was accepted (200), so anyone who reads the code could call the API.
+2. The key is printed to the console at startup (lines 91-92).
+3. Keys are compared with `!=` (line 49) instead of the constant-time `secrets.compare_digest`.
+4. A correct key with the body `not-json` returned 500.
+
+### Exercise 4.2: JWT authentication
+
+Files: `04-api-gateway/production/auth.py` and `app.py`.
+
+The flow:
+
+1. The client sends a username and password to `POST /auth/token` (`app.py` 105-118), which checks them (`auth.py` 70-75).
+2. The server signs an HS256 token holding `sub`, `role`, `iat` and an `exp` 60 minutes ahead (`auth.py` 35-43).
+3. The client sends `Authorization: Bearer <token>` with each request.
+4. `verify_token` checks the signature and expiry and reads the user and role from the token, with no database lookup (`auth.py` 46-67).
+
+The `POST /token` login with `admin` in `CODE_LAB.md` returns 404; the working one is `POST /auth/token` with the `student` account from the section README.
+
+```text
+$ curl -sS -i -X POST -H 'Content-Type: application/json' -d '{"question": "Explain JWT"}' http://localhost:8000/ask
+HTTP/1.1 401 Unauthorized
+date: Thu, 26 Nov 2026 07:44:45 GMT
+server: uvicorn
+www-authenticate: Bearer
+content-length: 76
+content-type: application/json
+vary: Origin
+x-content-type-options: nosniff
+x-frame-options: DENY
+x-xss-protection: 1; mode=block
+referrer-policy: strict-origin-when-cross-origin
+
+{"detail":"Authentication required. Include: Authorization: Bearer <token>"}
+
+$ curl -sS -i -X POST -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{"question": "Explain JWT"}' http://localhost:8000/ask
+HTTP/1.1 200 OK
+date: Thu, 26 Nov 2026 07:44:45 GMT
+server: uvicorn
+content-length: 192
+content-type: application/json
+vary: Origin
+x-content-type-options: nosniff
+x-frame-options: DENY
+x-xss-protection: 1; mode=block
+referrer-policy: strict-origin-when-cross-origin
+
+{"question":"Explain JWT","answer":"Tôi là AI agent được deploy lên cloud. Câu hỏi của bạn đã được nhận.","usage":{"requests_remaining":9,"budget_remaining_usd":1.9e-05}}
+```
+
+Token tests against the local server:
+
+| Test | Result |
+| --- | --- |
+| Decode the payload without any key | Readable: `sub`, `role`, `iat`, `exp`; a JWT is signed, not encrypted |
+| Change `role` to `admin` and keep the old signature | 403 `Invalid token.` |
+| Expired token | 401 `Token expired. Please login again.` |
+| Student token on `/admin/stats` | 403 `Admin only` |
+| New `admin` token signed with the default secret, without logging in | **200 on `/admin/stats`** |
+
+Weaknesses found:
+
+1. `JWT_SECRET` has a default value in the code (`auth.py` line 22), so if the variable is unset anyone with the repo can create admin tokens, as the last row shows.
+   The app should refuse to start without it.
+2. Demo passwords are stored in plain text (`auth.py` 27-30) and printed at startup (`app.py` 199-201).
+3. `ENVIRONMENT=production` hides `/docs` (404), but `/redoc` and `/openapi.json` still returned 200.
+
+### Exercise 4.3: Rate limiting
+
+File: `04-api-gateway/production/rate_limiter.py`.
+
+- **Algorithm:** a sliding window that stores one timestamp per request, drops those older than 60 s and rejects when the limit is already reached (lines 29-71).
+  The docstring calls it a "sliding window counter", but keeping every timestamp is the sliding window **log** variant.
+- **Limit:** 10 requests per minute for `user` and 100 for `admin` (lines 86-87).
+- **Admin bypass:** there is no bypass; the `role` claim in the token selects the admin limiter (`app.py` line 141).
+  20 requests in a row as `teacher` all returned 200.
+
+20 requests in a row as `student` on a fresh server:
+
+| Request | Status | Detail |
+| --- | --- | --- |
+| 1-10 | 200 | `requests_remaining` counted down from 9 to 0 |
+| 11-20 | 429 | `Rate limit exceeded`, retry after 59 s |
+
+```text
+$ curl -sS -i -X POST -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{"question": "Test 21"}' http://localhost:8000/ask
+HTTP/1.1 429 Too Many Requests
+date: Thu, 26 Nov 2026 07:44:50 GMT
+server: uvicorn
+x-ratelimit-limit: 10
+x-ratelimit-remaining: 0
+x-ratelimit-reset: 1795679150
+retry-after: 59
+content-length: 98
+content-type: application/json
+vary: Origin
+x-content-type-options: nosniff
+x-frame-options: DENY
+x-xss-protection: 1; mode=block
+referrer-policy: strict-origin-when-cross-origin
+
+{"detail":{"error":"Rate limit exceeded","limit":10,"window_seconds":60,"retry_after_seconds":59}}
+```
+
+Weaknesses found:
+
+1. The counters live in process memory: after a server restart the same token got 200 again with 9 requests remaining, and each extra instance would count separately.
+2. `/auth/token` has no limit: 30 wrong passwords in a row gave 30 responses with 401 and none with 429.
+3. The middleware tries to remove the `server` header (`app.py` 83-85), but responses still carry `server: uvicorn`.
+
+### Exercise 4.4: Cost guard
+
+**How the lab's version works** (`production/cost_guard.py`): before calling the model, `check_budget` blocks a user who has spent $1 that day (402) or everyone once the global total reaches $10 (503), and warns at 80%.
+After the call, `record_usage` adds the token cost.
+Calling the class directly with a $0.001 budget and $0.00045 per request, request 4 was refused with 402.
+
+Its problems:
+
+1. The check ignores the cost of the coming request: one large request passed and spent $0.75 against a $0.001 budget.
+2. The global total is never reset, because `_global_today` (line 50) is set and never read.
+   Even after setting that date to an old day, the old total still returned 503 to a new user.
+3. `app.py` line 160 returns the amount **spent** as `budget_remaining_usd`: it grew from 0.000016 to 0.000193 over 10 requests, while `/me/usage` showed 0.999807 remaining.
+4. Spending is held in memory, so a restart clears it.
+5. The error says the budget resets at midnight UTC, but the day comes from local time (`time.strftime`).
+
+**My implementation:** $10 per user per month, stored in Redis.
+
+```python
+import math
+from datetime import datetime, timezone
+
+import redis
+
+r = redis.Redis(decode_responses=True)
+
+MONTHLY_BUDGET_USD = 10.0
+MICRO = 1_000_000          # money is stored as whole micro-dollars, so sums stay exact
+KEY_TTL = 35 * 24 * 3600   # old months clean themselves up
+
+# Redis runs a Lua script as one step, so no other request can slip in between the check and the add.
+CHECK_AND_SPEND = r.register_script("""
+local spent = tonumber(redis.call('GET', KEYS[1]) or '0')
+if spent + tonumber(ARGV[1]) > tonumber(ARGV[2]) then
+  return 0
+end
+redis.call('INCRBY', KEYS[1], ARGV[1])
+redis.call('EXPIRE', KEYS[1], ARGV[3])
+return 1
+""")
+
+
+def check_budget(user_id: str, estimated_cost: float) -> bool:
+    """True and reserve the money if the user stays within this month's budget, else False."""
+    if estimated_cost < 0:
+        raise ValueError("estimated_cost cannot be negative")
+    month = datetime.now(timezone.utc).strftime("%Y-%m")  # a new month means a new key
+    cost = math.ceil(round(estimated_cost * MICRO, 3))    # round up: never undercount
+    limit = int(MONTHLY_BUDGET_USD * MICRO)
+    return bool(CHECK_AND_SPEND(keys=[f"budget:{user_id}:{month}"], args=[cost, limit, KEY_TTL]))
+```
+
+Approach:
+
+- **Monthly reset:** the month is part of the key, so a new month starts at zero without any reset job.
+- **Reservation:** the estimated cost is added in the same step as the check, before the model is called, so a request that would cross the limit is refused.
+  A real service would then correct the figure with the actual token count.
+- **Atomic:** the Lua script stops two requests from both passing on the same old total.
+- **Shared and durable:** every instance reads the same Redis key, and a restart of the app does not clear it.
+- **Fail closed:** if Redis is unreachable the call raises an error, so nothing is spent unchecked.
+
+Test against a real Redis (`redis:7-alpine`): 200 simultaneous calls of $0.10 against the $10 budget, where exactly 100 should pass.
+The lab's suggested solution reads, compares and then adds in separate steps.
+
+| Run | Lab solution: allowed / recorded spend | Atomic script: allowed / recorded spend |
+| --- | --- | --- |
+| 1 | 151 / $15.10 | 100 / $10.00 |
+| 2 | 198 / $19.80 | 100 / $10.00 |
+| 3 | 194 / $19.40 | 100 / $10.00 |
+
+Other checks: spending exactly $10.00 was allowed and the next $0.000001 refused, a second user was unaffected, a user whose previous month was used up could spend again, and a negative cost was rejected.
+
+**Why both limits:** the rate limit protects capacity by capping how fast requests arrive, while the cost guard protects money, since a few very long requests can be expensive without ever reaching the rate limit.
+
+## Part 5: Scaling & Reliability
+
+Measured on 26/11/2026 in Linux containers on Docker Desktop, because Windows cannot send `SIGTERM`.
+
+### Exercise 5.1: Health checks
+
+File: `05-scaling-reliability/develop/app.py`, which already implements both endpoints.
+
+| | `GET /health` (lines 104-144) | `GET /ready` (lines 147-168) |
+| --- | --- | --- |
+| Question it answers | Is the process alive? | Can this instance take traffic now? |
+| What it checks | Uptime and memory (`degraded` from 90%, still 200) | The `_is_ready` flag, 503 when false |
+| Platform reaction to failure | Restart the instance | Stop sending it traffic, without restarting |
+
+```text
+$ curl -sS -i http://localhost:8000/health
+HTTP/1.1 200 OK
+date: Thu, 26 Nov 2026 07:51:42 GMT
+server: uvicorn
+content-length: 185
+content-type: application/json
+
+{"status":"ok","uptime_seconds":0.4,"version":"1.0.0","environment":"development","timestamp":"2026-11-26T07:51:42.930725+00:00","checks":{"memory":{"status":"ok","used_percent":10.0}}}
+
+$ curl -sS -i http://localhost:8000/ready
+HTTP/1.1 200 OK
+date: Thu, 26 Nov 2026 07:51:42 GMT
+server: uvicorn
+content-length: 37
+content-type: application/json
+
+{"ready":true,"in_flight_requests":1}
+```
+
+**A busy instance looks dead.**
+While one 3-second `/ask` was running, `/health` took 2.75 s to answer, against milliseconds when idle.
+`/ask` is `async def` but calls a blocking sleep (lines 93-97), which stalls the event loop, so a probe with a short timeout would restart a healthy instance.
+In a test copy that only changes `async def ask_agent` to `def ask_agent`, `/health` answered in 0.01 s during a request.
+
+### Exercise 5.2: Graceful shutdown
+
+How the code works: `handle_sigterm` (lines 175-187) only logs, and uvicorn does the real work.
+On `SIGTERM` it stops listening, waits for the running requests (up to `timeout_graceful_shutdown=30`, line 198), then runs the shutdown half of `lifespan` (lines 54-66).
+
+Test: the app runs as process 1 in a container, each request takes 3 s, and the signal is sent 0.5 s after the requests.
+
+| Scenario | Lab code (`async def`) | Test copy (`def`) | Exit code |
+| --- | --- | --- | --- |
+| `SIGTERM`, 1 request | 1 of 1 finished | 1 of 1 finished | 0 |
+| `SIGTERM`, 2 requests together | **1 of 2** finished | 2 of 2 finished | 0 |
+| `docker stop`, 5 requests together | **1 of 5** finished | 5 of 5 finished | 0 |
+| `SIGKILL`, 1 request | 0 of 1 finished | 0 of 1 finished | 137 |
+
+Server log from the lab code with 2 requests:
+
+```text
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     172.17.0.1:57090 - "GET /health HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     172.17.0.1:57100 - "POST /ask?question=hello HTTP/1.1" 200 OK
+INFO:     Waiting for application shutdown.
+2026-11-26 07:53:08,200 INFO 🔄 Graceful shutdown initiated...
+2026-11-26 07:53:08,200 INFO ✅ Shutdown complete
+INFO:     Application shutdown complete.
+INFO:     Finished server process [1]
+```
+
+The custom handler's `Received signal 15` message came after these lines, once uvicorn had finished.
+
+What this shows:
+
+1. **A request in flight does complete** after `SIGTERM`, while `SIGKILL` cannot be caught and cuts it off.
+2. **The lab code still loses queued requests.**
+   Only one `POST` appears in the log: the others were waiting behind the blocked event loop and their connections were closed, yet the exit code was 0 and the log said "Shutdown complete".
+   The one-word change to `def` fixed it.
+3. **`/ready` never returned 503 during shutdown**, although the section README says it does.
+   Probes sent during the drain got no HTTP response, because uvicorn stops listening before `lifespan` sets `_is_ready = False` (line 55).
+   For the same reason the waiting loop (lines 59-64) never printed its message.
+4. **The grace periods must match.**
+   Uvicorn allows 30 s, but `docker stop` kills after 10 s by default, so a longer request would still be cut off.
+
+### Exercise 5.3: Stateless design
+
+File: `05-scaling-reliability/production/app.py`.
+
+- **The anti-pattern:** history kept in a dictionary in the process, so each instance only knows the requests it served itself, and a restart loses everything.
+- **The lab's design:** each session is one Redis key, written with `SETEX` and a 1-hour TTL (`save_session` 59-65), read by any instance (`load_session` 68-73) and capped at 20 messages (`append_to_history` 76-90).
+- **Result:** after 12 conversations there were 12 `session:*` keys in Redis, and one checked key had 3598 s left to live.
+
+The same 3-instance stack, tested with `test_stateless.py` (5 turns, so 10 messages expected):
+
+| `REDIS_URL` | Messages in history | `/ready` |
+| --- | --- | --- |
+| The real Redis | 10 of 10 | 200 |
+| A host that does not exist (each instance falls back to memory) | **2 of 10**, in both runs | 200 |
+
+The second row shows what stateful instances do, and also two flaws:
+if Redis cannot be reached at startup, the app silently falls back to a dictionary (lines 34-45) while `/ready` still says it is ready,
+and the test script printed "Session history preserved" even with 2 of 10, because line 82 prints it unconditionally.
+
+### Exercise 5.4: Load balancing
+
+```bash
+cd 05-scaling-reliability/production
+touch .env.local
+docker compose -p k5-day14-scaling up -d --build --scale agent=3
+```
+
+```text
+NAME                       STATUS                    PORTS
+k5-day14-scaling-agent-1   Up 16 seconds (healthy)   8000/tcp
+k5-day14-scaling-agent-2   Up 14 seconds (healthy)   8000/tcp
+k5-day14-scaling-agent-3   Up 13 seconds (healthy)   8000/tcp
+k5-day14-scaling-nginx-1   Up 13 seconds             0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
+k5-day14-scaling-redis-1   Up 27 seconds (healthy)   6379/tcp
+```
+
+```text
+Client -> Nginx :8080 -> round robin -> agent-1 / agent-2 / agent-3 -> Redis
+```
+
+10 requests to `POST /chat` (the stack serves port 8080 and `/chat`, not port 80 and `/ask`) rotated through the three instances in a fixed order, 4, 3 and 3 requests.
+The access logs agree: 6, 4 and 5 `POST /chat` lines per container, 15 in total including the 5 from the test script.
+Nginx names the chosen instance in a response header:
+
+```text
+$ curl -sS -i -X POST -H 'Content-Type: application/json' -d '{"question": "What is Docker?"}' http://localhost:8080/chat
+HTTP/1.1 200 OK
+Server: nginx/1.31.10
+Date: Thu, 26 Nov 2026 08:05:21 GMT
+Content-Type: application/json
+Content-Length: 241
+Connection: keep-alive
+X-Served-By: 172.22.0.5:8000
+
+{"session_id":"6af4f847-1294-48b3-acd3-ffeb2986bd35","question":"What is Docker?","answer":"Container là cách đóng gói app để chạy ở mọi nơi. Build once, run anywhere!","turn":2,"served_by":"instance-f91ec8","storage":"redis"}
+```
+
+### Exercise 5.5: Test stateless
+
+`python test_stateless.py` (questions and answers left out):
+
+```text
+Request 1: [instance-4c9c5d]
+Request 2: [instance-f91ec8]
+Request 3: [instance-6ec29b]
+Request 4: [instance-4c9c5d]
+Request 5: [instance-f91ec8]
+Total requests: 5
+Instances used: {'instance-6ec29b', 'instance-f91ec8', 'instance-4c9c5d'}
+Total messages: 10
+```
+
+Three instances served one conversation and the history was complete.
+
+The script does not stop any instance, so that was done by hand: 3 turns, then `docker kill` on the instance that served the last one, then 6 more turns in the same session.
+
+| Turn after the kill | Status | Time | `X-Served-By` |
+| --- | --- | --- | --- |
+| 1 | 200 | 0.14 s | `172.22.0.4` |
+| 2 | 200 | 0.16 s | `172.22.0.3` |
+| 3 | 200 | **60.21 s** | `172.22.0.5` (dead), then `172.22.0.4` |
+| 4 | 200 | 0.13 s | `172.22.0.4` |
+| 5 | 200 | 0.14 s | `172.22.0.3` |
+| 6 | 200 | 0.15 s | `172.22.0.4` |
+
+No request failed and the history held all 18 messages of the 9 turns, because the state was never inside the dead instance.
+
+**Problems found in this stack:**
+
+1. **A dead instance stalls a request for 60 s.**
+   Nginx waits its default `proxy_connect_timeout` of 60 s before trying another instance.
+   In a test copy of `nginx.conf` with `proxy_connect_timeout 2s;`, the same case took 2.13 s.
+2. **Simultaneous turns lose messages.**
+   8 requests at once on one session should store 16 messages, but five trials stored 15, 15, 10, 14 and 14, while all requests returned 200.
+   `append_to_history` reads the whole session, changes it and writes it back, so instances overwrite each other.
+   Appending to a Redis list with `RPUSH` and `LTRIM` would avoid the read-modify-write.
+3. **New instances get no traffic.**
+   After scaling to 5, 30 requests still reached only 3 instances, and all 5 only after restarting Nginx.
+   The `upstream` block resolves `agent` when Nginx starts, and the `resolver` line (`nginx.conf` line 5) does not change that.
+4. **Redis is a single point of failure.**
+   With Redis stopped, `/health` returned 200 with `degraded`, `/chat` returned 500 after 4 s, and `/ready` returned 503 only after 12 s.
+   The Redis client sets no short timeout, and Nginx retries a 503 on up to three instances (`proxy_next_upstream`).
+   `/ready` was 200 again once Redis was back.
+5. **The turn counter is off by one.**
+   The first message of a new session reports `"turn": 2`, because line 154 counts the current question and then adds 1.
+
+The stack was removed afterwards with `docker compose -p k5-day14-scaling down -v`.
+
+## Part 6: Final Project
+
+### Checklist output
+
+`python check_production_ready.py` (unmodified), full mode, on 26/11/2026.
+It ran in a Linux container with Python 3.11, the lab's `requirements.txt` and access to Docker, because Windows cannot send `SIGTERM`.
+It ended with all 12 criteria passed and exit code 0.
+
+```text
+  📋 Checklist Deliverable
+     ✅ Dockerfile (multi-stage, < 500 MB)
+     ✅ docker-compose.yml (agent + redis)
+     ✅ .dockerignore
+     ✅ Health check endpoint (GET /health)
+     ✅ Readiness endpoint (GET /ready)
+     ✅ API Key authentication
+     ✅ Rate limiting
+     ✅ Cost guard
+     ✅ Config từ environment variables
+     ✅ Structured logging
+     ✅ Graceful shutdown
+     ✅ Public URL ready (Railway / Render config)
+----------------------------------------------------------------
+  Result: 12/12 tiêu chí đạt · 43/43 checks passed
+```
+
+Measured by the same run: image 238 MB, `docker stop` finished in under 1 s with exit code 0.
+
+### Design decisions
+
+| Decision | Reason |
+| --- | --- |
+| `/ask` is a plain `def` | The blocking model call runs in a thread pool, so queued requests are not lost on shutdown (Part 5) |
+| `/health` is `async def` and checks nothing | It answers even when all worker threads are busy, and a Redis outage does not cause restarts |
+| Rate limit and budget are Lua scripts in Redis | Check and update happen in one step across workers and instances (Part 4) |
+| The estimated cost is reserved, then corrected | Simultaneous requests cannot overspend; near the limit a burst may be refused early |
+| Redis errors give 503 | Without Redis the limits cannot be checked, so requests are refused instead of let through |
+| No in-memory fallback | A silent fallback loses shared state while still looking ready (Part 5) |
+| `noeviction` on Redis | Budget counters are never dropped to free memory |
+| Config checked before `uvicorn` starts | With 2 workers, a bad config made uvicorn restart failing workers instead of exiting |
+| 25 s drain, 30 s platform grace | The app finishes running requests before it can be killed |
+
+### Further tests
+
+These go beyond the checker, run against the built image with a Redis limited to 50 clients.
+
+| Test | Result |
+| --- | --- |
+| 60 simultaneous requests, limit 10, three runs | Exactly 10 accepted each time, 50 got 429 with `Retry-After` |
+| 100 simultaneous requests, budget $0.003, three runs | Recorded spend stayed under the budget, the rest got 402 |
+| Sequential requests until refused | Stopped at 2700 of 3000 micro-dollars, one reservation short of the limit |
+| Missing, wrong, empty or non-ASCII key | 401 |
+| Broken JSON, blank, oversized or non-text question | 422 |
+| Model raises an exception | 500 with a plain message, reservation returned, traceback only in the log |
+| Redis stopped, then started | `/health` 200, `/ready` and `/ask` 503, recovery without an app restart |
+| 2000 requests, 100 at a time | All 200, 27 Redis connections, 132 MiB of memory |
+| `docker stop` with 30 requests of 3 s each running | All 30 finished, exit code 0 |
+| Logs | One JSON object per line, without the API key, question or query string |
+| `ENVIRONMENT=production` | API docs return 404; without `AGENT_API_KEY` the container exits with code 1 |
